@@ -28,7 +28,7 @@ button:disabled{cursor:not-allowed;opacity:.55}
 .topbar h1{margin:0 auto;max-width:900px;font-size:clamp(22px,5vw,38px);line-height:1.15;letter-spacing:.02em;position:relative}
 .topbar p{margin:8px 0 0;color:#dbeafe;font-weight:600;position:relative}
 .wrap{max-width:980px;margin:0 auto;padding:16px 14px 42px}
-.tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:6px;box-shadow:var(--shadow);position:sticky;top:8px;z-index:20}
+.tabs{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:6px;box-shadow:var(--shadow);position:sticky;top:8px;z-index:20}
 .tabs button{border:0;background:transparent;border-radius:12px;padding:12px 6px;font-weight:800;color:var(--muted)}
 .tabs button.active{background:var(--navy);color:#fff}
 .panel{display:none;margin-top:16px}
@@ -215,6 +215,7 @@ footer{text-align:center;color:var(--muted);padding:0 16px 30px;line-height:1.6}
   .poster-img{width:210mm;height:297mm;display:block}
 }
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -485,8 +486,9 @@ footer{text-align:center;color:var(--muted);padding:0 16px 30px;line-height:1.6}
           <button type="button" class="secondary" id="ppSixOnFourSix">6 Photo</button>
           <button type="button" class="secondary" id="ppNineOnFourSix">9 Photo</button>
           <button type="button" class="secondary" id="ppTwelveOnFourSix">12 Photo</button>
+          <button type="button" class="secondary" id="ppSixteenOnFourSix">16 Photo</button>
         </div>
-        <p class="help">6 photo: 35×45 mm · 9 photo: 32×40 mm · 12 photo: 32×36 mm. Sob ekta 4×6 page-e hobe.</p>
+        <p class="help">6 photo: 35×45 mm · 9 photo: 32×40 mm · 12 photo: 32×36 mm · 16 photo: 23×35 mm. Sob ekta 4×6 page-e hobe.</p>
 
         <h3 style="margin:20px 0 4px">Photo Editing</h3>
         <div class="two-col">
@@ -1214,6 +1216,31 @@ async function landscapeImageUrl(url) {
   } catch { return url; }
 }
 
+
+async function printPdfUrl(url) {
+  if (!window.pdfjsLib) throw new Error("PDF reader load hoyni");
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("PDF download hoyni");
+  const data = await res.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data }).promise;
+  let html = "";
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const viewport = page.getViewport({ scale: 2.5 });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.floor(viewport.width);
+    canvas.height = Math.floor(viewport.height);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    html += `<div class="sheet"><div class="a4-full"><img src="${canvas.toDataURL("image/jpeg", 0.92)}" alt=""></div></div>`;
+  }
+  await printHtml(html);
+}
+
 async function printOrder(order) {
   try {
     const files = order.files || [];
@@ -1223,11 +1250,13 @@ async function printOrder(order) {
     const isPdf = (first.mime || "").includes("pdf") || /\.pdf$/i.test(first.name || "");
 
     if (order.print_type === "a4" && isPdf) {
-      const printEmbed = confirm(
-        "PDF print browser অনুযায়ী বদলাতে পারে।\n\nOK = এই page থেকে PDF print চেষ্টা করুন\nCancel = original PDF খুলুন, সেখান থেকে A4 + Actual size 100% দিয়ে print করুন");
-      if (!printEmbed) { window.open(urls[0], "_blank", "noopener"); return; }
-      await printHtml(`<div class="sheet"><div class="a4-full">
-        <iframe src="${escapeHtml(urls[0])}" title="A4 PDF"></iframe></div></div>`);
+      try {
+        await printPdfUrl(urls[0]);
+      } catch (err) {
+        console.error(err);
+        alert("PDF print ready kora gelo na. Original PDF khulchi, sekhan theke print korun.");
+        window.open(urls[0], "_blank", "noopener");
+      }
       return;
     }
 
@@ -1509,6 +1538,7 @@ function setFourSixPassportSetup(copies, width, height, gap, margin) {
 }
 $$("ppSixOnFourSix").addEventListener("click", () => setFourSixPassportSetup(6, 35, 45, 2, 3));
 $$("ppTwelveOnFourSix").addEventListener("click", () => setFourSixPassportSetup(12, 32, 36, 2, 0.5));
+$$("ppSixteenOnFourSix").addEventListener("click", () => setFourSixPassportSetup(16, 23, 35, 2, 1.5));
 $$("ppChangeBackground").addEventListener("click", async () => {
   const btn = $$("ppChangeBackground");
   try {
@@ -1644,9 +1674,13 @@ $$("ownerDirectPrintBtn").addEventListener("click", async () => {
     }
     const isPdf = front.type === "application/pdf" || /\.pdf$/i.test(front.name);
     if (type === "a4" && isPdf) {
-      const printEmbed = confirm("OK = ei page theke PDF print chesta korun\nCancel = original PDF khulun, sekhan theke print korun");
-      if (!printEmbed) { window.open(frontUrl, "_blank", "noopener"); return; }
-      await printHtml(`<div class="sheet"><div class="a4-full"><iframe src="${frontUrl}" title="A4 PDF"></iframe></div></div>`);
+      try {
+        await printPdfUrl(frontUrl);
+      } catch (err) {
+        console.error(err);
+        alert("PDF print ready kora gelo na. Original PDF khulchi, sekhan theke print korun.");
+        window.open(frontUrl, "_blank", "noopener");
+      }
       return;
     }
     if (!front.type.startsWith("image/")) { showMessage(msg, "error", "Image ba A4 PDF select korun."); return; }
