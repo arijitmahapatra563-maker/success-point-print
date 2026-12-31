@@ -419,6 +419,17 @@ footer{text-align:center;color:var(--muted);padding:0 16px 30px;line-height:1.6}
           </div>
         </div>
 
+
+        <label class="field">Photo-r majher gap</label>
+        <div class="choice-row" id="ppGapChoices">
+          <button type="button" class="choice" data-gap="0">0 mm</button>
+          <button type="button" class="choice" data-gap="1">1 mm</button>
+          <button type="button" class="choice selected" data-gap="2">2 mm</button>
+          <button type="button" class="choice" data-gap="3">3 mm</button>
+          <button type="button" class="choice" data-gap="5">5 mm</button>
+        </div>
+        <label class="field"><input id="ppBorderless" type="checkbox"> Borderless (gap 0, margin 0, cut line off)</label>
+
         <h3 style="margin:20px 0 8px">4×6 Page Setup</h3>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
           <button type="button" class="secondary" id="ppSixOnFourSix">6 Photo</button>
@@ -1192,8 +1203,9 @@ function passportSettings() {
   const photoW = Math.max(10, Number($$("ppWidth").value) || 35);
   const photoH = Math.max(10, Number($$("ppHeight").value) || 45);
   const copies = Math.min(100, Math.max(1, Math.round(Number($$("ppCopies").value) || 1)));
-  const gap = Math.max(0, Number($$("ppGap").value) || 0);
-  const margin = Math.max(0, Number($$("ppMargin").value) || 0);
+  const borderless = $$("ppBorderless")?.checked;
+  const gap = borderless ? 0 : Math.max(0, Number($$("ppGap").value) || 0);
+  const margin = borderless ? 0 : Math.max(0, Number($$("ppMargin").value) || 0);
   const cols = Math.max(0, Math.floor((paperW - margin * 2 + gap) / (photoW + gap)));
   const rows = Math.max(0, Math.floor((paperH - margin * 2 + gap) / (photoH + gap)));
   const capacity = cols * rows;
@@ -1207,7 +1219,7 @@ function passportSettings() {
     zoom: Number($$("ppZoom").value) || 100,
     posX: Number($$("ppPosX").value) || 50,
     posY: Number($$("ppPosY").value) || 50,
-    guides: $$("ppGuides").checked
+    guides: borderless ? false : $$("ppGuides").checked
   };
 }
 
@@ -1241,7 +1253,7 @@ function renderPassportPreview() {
   const scale = Math.min(maxW / s.paperW, 620 / s.paperH);
   preview.style.width = (s.paperW * scale) + "px";
   preview.style.height = (s.paperH * scale) + "px";
-  preview.style.background = s.background;
+  preview.style.background = "#ffffff";
   if (!s.capacity) {
     preview.innerHTML = "";
     $$("ppLayoutInfo").innerHTML = `<span class="print-warning">Ei photo size ei paper-e bosbe na. Photo chhoto korun ba boro paper nin.</span>`;
@@ -1419,7 +1431,7 @@ $$("ppNineOnFourSix").addEventListener("click", () => {
   $$("ppWidth").value = 32;
   $$("ppHeight").value = 40;
   $$("ppCopies").value = 9;
-  $$("ppGap").value = 1;
+  $$("ppGap").value = 2;
   $$("ppMargin").value = 0.5;
   renderPassportPreview();
 });
@@ -1432,10 +1444,11 @@ function setFourSixPassportSetup(copies, width, height, gap, margin) {
   $$("ppCopies").value = copies;
   $$("ppGap").value = gap;
   $$("ppMargin").value = margin;
+  if (typeof syncGapChoices === "function") syncGapChoices();
   renderPassportPreview();
 }
 $$("ppSixOnFourSix").addEventListener("click", () => setFourSixPassportSetup(6, 35, 45, 2, 3));
-$$("ppTwelveOnFourSix").addEventListener("click", () => setFourSixPassportSetup(12, 32, 36, 1, 0.5));
+$$("ppTwelveOnFourSix").addEventListener("click", () => setFourSixPassportSetup(12, 32, 36, 2, 0.5));
 $$("ppChangeBackground").addEventListener("click", async () => {
   const btn = $$("ppChangeBackground");
   try {
@@ -1473,6 +1486,22 @@ $$("ppChangeBackground").addEventListener("click", async () => {
   }
 });
 
+
+function syncGapChoices() {
+  document.querySelectorAll("#ppGapChoices .choice").forEach((btn) => {
+    btn.classList.toggle("selected", Number(btn.dataset.gap) === Number($$("ppGap").value));
+  });
+}
+document.querySelectorAll("#ppGapChoices .choice").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    $$("ppBorderless").checked = false;
+    $$("ppGap").value = btn.dataset.gap;
+    syncGapChoices();
+    renderPassportPreview();
+  });
+});
+$$("ppGap").addEventListener("input", syncGapChoices);
+$$("ppBorderless").addEventListener("change", renderPassportPreview);
 $$("directPassportPrint").addEventListener("click", async () => {
   if (!state.passportPrint) return;
   const s = passportSettings();
@@ -1481,7 +1510,7 @@ $$("directPassportPrint").addEventListener("click", async () => {
   let remaining = s.copies;
   while (remaining > 0) {
     const count = Math.min(remaining, s.capacity);
-    pagesHtml += `<div class="sheet" style="width:${s.paperW}mm;height:${s.paperH}mm;background:${s.background};page-break-after:always;position:relative;overflow:hidden">
+    pagesHtml += `<div class="sheet" style="width:${s.paperW}mm;height:${s.paperH}mm;background:#ffffff;page-break-after:always;position:relative;overflow:hidden">
       ${passportCellsHtml(s, count, state.passportPrint.editedUrl || state.passportPrint.url, "mm")}
     </div>`;
     remaining -= count;
