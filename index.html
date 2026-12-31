@@ -488,7 +488,7 @@ footer{text-align:center;color:var(--muted);padding:0 16px 30px;line-height:1.6}
           <button type="button" class="secondary" id="ppTwelveOnFourSix">12 Photo</button>
           <button type="button" class="secondary" id="ppSixteenOnFourSix">16 Photo</button>
         </div>
-        <p class="help">6 photo: 35×45 mm · 9 photo: 32×40 mm · 12 photo: 32×36 mm · 16 photo: 23×35 mm. Sob ekta 4×6 page-e hobe.</p>
+        <p class="help">6 photo: 35×45 mm · 9 photo: 31×39 mm · 12 photo: 31×35 mm · 16 photo: 22×34 mm. Sob ekta 4×6 page-e hobe.</p>
 
         <h3 style="margin:20px 0 4px">Photo Editing</h3>
         <div class="two-col">
@@ -526,6 +526,7 @@ footer{text-align:center;color:var(--muted);padding:0 16px 30px;line-height:1.6}
         <input id="ppPosX" type="range" min="0" max="100" value="50">
         <label class="field" for="ppPosY">Up ↔ Down</label>
         <input id="ppPosY" type="range" min="0" max="100" value="50">
+        <label class="field"><input id="ppWhiteBorder" type="checkbox" checked> Sada border (kanchi diye katar jonno)</label>
         <label class="field"><input id="ppGuides" type="checkbox" checked> Cut guide line</label>
         <div id="ppLayoutInfo" class="notice info"></div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
@@ -1311,7 +1312,8 @@ function passportSettings() {
     zoom: Number($$("ppZoom").value) || 100,
     posX: Number($$("ppPosX").value) || 50,
     posY: Number($$("ppPosY").value) || 50,
-    guides: borderless ? false : $$("ppGuides").checked
+    guides: borderless ? false : $$("ppGuides").checked,
+    whiteBorder: borderless ? 0 : ($$("ppWhiteBorder")?.checked ? 2 : 0)
   };
 }
 
@@ -1329,8 +1331,13 @@ function passportCellsHtml(s, count, url, unit) {
     const pos = unit === "%"
       ? `left:${x / s.paperW * 100}%;top:${y / s.paperH * 100}%;width:${s.photoW / s.paperW * 100}%;height:${s.photoH / s.paperH * 100}%`
       : `left:${x}mm;top:${y}mm;width:${s.photoW}mm;height:${s.photoH}mm`;
-    html += `<div class="passport-cell ${s.guides ? "guides" : ""}" style="${pos};background:${s.background}">
-      <img src="${escapeHtml(url)}" alt="" style="object-fit:${s.fit};object-position:${s.posX}% ${s.posY}%;transform:scale(${s.zoom / 100});transform-origin:${s.posX}% ${s.posY}%">
+    const inset = unit === "%"
+      ? `left:${s.whiteBorder / s.photoW * 100}%;top:${s.whiteBorder / s.photoH * 100}%;width:${(s.photoW - s.whiteBorder * 2) / s.photoW * 100}%;height:${(s.photoH - s.whiteBorder * 2) / s.photoH * 100}%`
+      : `left:${s.whiteBorder}mm;top:${s.whiteBorder}mm;width:${s.photoW - s.whiteBorder * 2}mm;height:${s.photoH - s.whiteBorder * 2}mm`;
+    html += `<div class="passport-cell ${s.guides ? "guides" : ""}" style="${pos};background:#ffffff">
+      <div style="position:absolute;${inset};overflow:hidden;background:${s.background}">
+        <img src="${escapeHtml(url)}" alt="" style="width:100%;height:100%;display:block;object-fit:${s.fit};object-position:${s.posX}% ${s.posY}%;transform:scale(${s.zoom / 100});transform-origin:${s.posX}% ${s.posY}%">
+      </div>
     </div>`;
   }
   return html;
@@ -1520,11 +1527,11 @@ $$("ppResetEdit").addEventListener("click", () => {
 $$("ppNineOnFourSix").addEventListener("click", () => {
   $$("ppPaper").value = "101.6x152.4";
   $$("ppPreset").value = "custom";
-  $$("ppWidth").value = 32;
-  $$("ppHeight").value = 40;
+  $$("ppWidth").value = 31;
+  $$("ppHeight").value = 39;
   $$("ppCopies").value = 9;
-  $$("ppGap").value = 2;
-  $$("ppMargin").value = 0.5;
+  $$("ppGap").value = 3;
+  $$("ppMargin").value = 1;
   renderPassportPreview();
 });
 
@@ -1539,9 +1546,9 @@ function setFourSixPassportSetup(copies, width, height, gap, margin) {
   if (typeof syncGapChoices === "function") syncGapChoices();
   renderPassportPreview();
 }
-$$("ppSixOnFourSix").addEventListener("click", () => setFourSixPassportSetup(6, 35, 45, 2, 3));
-$$("ppTwelveOnFourSix").addEventListener("click", () => setFourSixPassportSetup(12, 32, 36, 2, 0.5));
-$$("ppSixteenOnFourSix").addEventListener("click", () => setFourSixPassportSetup(16, 23, 35, 2, 1.5));
+$$("ppSixOnFourSix").addEventListener("click", () => setFourSixPassportSetup(6, 35, 45, 3, 2));
+$$("ppTwelveOnFourSix").addEventListener("click", () => setFourSixPassportSetup(12, 31, 35, 3, 1));
+$$("ppSixteenOnFourSix").addEventListener("click", () => setFourSixPassportSetup(16, 22, 34, 3, 1.5));
 $$("ppChangeBackground").addEventListener("click", async () => {
   const btn = $$("ppChangeBackground");
   try {
@@ -1595,6 +1602,7 @@ document.querySelectorAll("#ppGapChoices .choice").forEach((btn) => {
 });
 $$("ppGap").addEventListener("input", syncGapChoices);
 $$("ppBorderless").addEventListener("change", renderPassportPreview);
+$$("ppWhiteBorder").addEventListener("change", renderPassportPreview);
 
 $$("downloadPassportSheet").addEventListener("click", async () => {
   if (!state.passportPrint) return;
@@ -1632,12 +1640,15 @@ $$("downloadPassportSheet").addEventListener("click", async () => {
         const row = Math.floor(i / s.cols);
         const x = (startX + col * (s.photoW + s.gap)) * mm;
         const y = (startY + row * (s.photoH + s.gap)) * mm;
-        const w = s.photoW * mm;
-        const h = s.photoH * mm;
+        const borderPx = (s.whiteBorder || 0) * mm;
+        const x2 = x + borderPx;
+        const y2 = y + borderPx;
+        const w = s.photoW * mm - borderPx * 2;
+        const h = s.photoH * mm - borderPx * 2;
         ctx.save();
-        ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+        ctx.beginPath(); ctx.rect(x2, y2, w, h); ctx.clip();
         ctx.fillStyle = s.background || "#ffffff";
-        ctx.fillRect(x, y, w, h);
+        ctx.fillRect(x2, y2, w, h);
         const zoom = (s.zoom || 100) / 100;
         let dw, dh;
         if (s.fit === "contain") {
@@ -1647,15 +1658,15 @@ $$("downloadPassportSheet").addEventListener("click", async () => {
           const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight) * zoom;
           dw = img.naturalWidth * scale; dh = img.naturalHeight * scale;
         }
-        const dx = x + (w - dw) * ((s.posX ?? 50) / 100);
-        const dy = y + (h - dh) * ((s.posY ?? 50) / 100);
+        const dx = x2 + (w - dw) * ((s.posX ?? 50) / 100);
+        const dy = y2 + (h - dh) * ((s.posY ?? 50) / 100);
         ctx.drawImage(img, dx, dy, dw, dh);
         ctx.restore();
         if (s.guides) {
           ctx.save();
           ctx.strokeStyle = "#9ca3af";
           ctx.setLineDash([8, 8]);
-          ctx.strokeRect(x, y, w, h);
+          ctx.strokeRect(x, y, s.photoW * mm, s.photoH * mm);
           ctx.restore();
         }
       }
@@ -1732,7 +1743,7 @@ $$("directPassportPrint").addEventListener("click", async () => {
   let remaining = s.copies;
   while (remaining > 0) {
     const count = Math.min(remaining, s.capacity);
-    pagesHtml += `<div class="sheet" style="width:${s.paperW}mm;height:${s.paperH - 0.5}mm;background:#ffffff;${remaining > count ? "page-break-after:always;" : ""}position:relative;overflow:hidden">
+    pagesHtml += `<div class="sheet" style="width:${s.paperW}mm;height:${s.paperH - 2}mm;background:#ffffff;${remaining > count ? "page-break-after:always;" : ""}position:relative;overflow:hidden">
       ${passportCellsHtml(s, count, state.passportPrint.editedUrl || state.passportPrint.url, "mm")}
     </div>`;
     remaining -= count;
@@ -1740,7 +1751,7 @@ $$("directPassportPrint").addEventListener("click", async () => {
   const style = document.createElement("style");
   style.id = "dynamicPrintPage";
   style.textContent = `@page{size:${s.paperW}mm ${s.paperH}mm;margin:0}
-    @media print{#printArea{width:${s.paperW}mm!important;height:auto!important;overflow:visible!important}.sheet{width:${s.paperW}mm!important;height:${s.paperH - 0.5}mm!important}}`;
+    @media print{html,body{margin:0!important;padding:0!important}#printArea{width:${s.paperW}mm!important;height:auto!important;margin:0!important;padding:0!important;overflow:visible!important}.sheet{width:${s.paperW}mm!important;height:${s.paperH - 2}mm!important;margin:0!important;padding:0!important}}`;
   document.head.appendChild(style);
   try {
     await printHtml(pagesHtml);
