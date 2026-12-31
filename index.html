@@ -8,6 +8,7 @@
 <meta name="description" content="Scan, upload your photo or document, get a token, and collect your print.">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js"></script>
 <style>
 :root{
   --navy:#0f2a5c; --navy2:#173f82; --saffron:#f59e0b; --green:#15803d;
@@ -117,6 +118,82 @@ footer{text-align:center;color:var(--muted);padding:0 16px 30px;line-height:1.6}
   .tabs button{font-size:14px;padding:11px 3px}
   .thumb{width:calc(50% - 5px)}
 }
+
+/* Mobile app-style UI */
+@media(max-width:680px){
+  body{background:linear-gradient(180deg,#dbeafe 0,#eef3f9 240px);padding-bottom:82px}
+  .topbar{padding:18px 14px 22px;border-radius:0 0 26px 26px;text-align:left}
+  .logo{width:48px;height:48px;margin:0 0 10px;border-radius:15px;font-size:25px}
+  .topbar h1{font-size:23px;line-height:1.2;margin:0}
+  .topbar p{font-size:13px;margin-top:6px}
+  .wrap{padding:12px 10px 24px}
+  .tabs{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));top:auto;z-index:90;border-radius:20px;padding:6px;box-shadow:0 14px 38px rgba(15,42,92,.25)}
+  .tabs button{min-height:52px;border-radius:15px;font-size:13px;line-height:1.15;padding:8px 2px}
+  .panel{margin-top:0}
+  .card{border-radius:20px;padding:16px 14px;margin-bottom:12px}
+  .card h2{font-size:21px}
+  .type-grid{grid-template-columns:1fr 1fr;gap:10px}
+  .type-card{min-height:112px;padding:14px 12px;border-radius:18px}
+  .type-card .icon{font-size:28px}
+  .type-card strong{font-size:15px;line-height:1.25}
+  .type-card span{font-size:12px}
+  .choice-row{gap:7px}
+  .choice{min-height:44px;padding:10px 14px}
+  input[type=text],input[type=tel],input[type=email],input[type=password],input[type=url],select,
+  .passport-controls input[type=number]{font-size:16px;min-height:50px;border-radius:14px}
+  .file-slot{border-radius:18px;padding:18px 12px}
+  .primary{min-height:56px;border-radius:16px;font-size:17px;position:sticky;bottom:92px;z-index:5;box-shadow:0 12px 28px rgba(15,42,92,.25)}
+  .secondary,.danger{min-height:48px;border-radius:14px}
+  .grid2{gap:10px}
+  .order{border-radius:18px;padding:14px}
+  .actions button{flex:1 1 calc(50% - 8px)}
+  .thumb{width:calc(50% - 5px);border-radius:14px}
+  .qr-layout{grid-template-columns:1fr}
+  footer{padding-bottom:8px;font-size:13px}
+  .passport-modal{padding:0;align-items:stretch}
+  .passport-box{border-radius:0;min-height:100dvh;padding:16px 14px calc(24px + env(safe-area-inset-bottom))}
+  .passport-head{position:sticky;top:0;background:#fff;z-index:3;padding:4px 0 10px}
+  .passport-head h2{font-size:21px}
+  .passport-layout{display:flex;flex-direction:column;gap:14px}
+  .passport-preview-wrap{order:-1;min-height:0;padding:12px;border-radius:18px}
+  .passport-controls .primary{bottom:12px}
+  .two-col{gap:8px}
+}
+@media(max-width:380px){
+  .type-grid{grid-template-columns:1fr 1fr}
+  .type-card{min-height:104px}
+  .tabs button{font-size:12px}
+}
+
+
+/* Customer mobile section */
+.customer-hero{display:flex;gap:14px;align-items:center;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;border-radius:20px;padding:18px;margin:-2px -2px 16px}
+.customer-hero-icon{width:54px;height:54px;flex:0 0 54px;display:grid;place-items:center;background:rgba(255,255,255,.16);border-radius:17px;font-size:29px}
+.customer-hero h2{margin:0;font-size:23px;line-height:1.25}
+.customer-hero p{margin:5px 0 0;color:#dbeafe;font-weight:700;line-height:1.45}
+.customer-steps{display:flex;align-items:center;gap:8px;margin:0 2px 18px;color:var(--muted);font-size:12px;font-weight:800;text-align:center}
+.customer-steps span{width:54px;line-height:1.35}
+.customer-steps span.active{color:var(--navy)}
+.customer-steps i{height:3px;background:var(--line);border-radius:99px;flex:1}
+.customer-step-title{display:flex;align-items:center;gap:10px;font-size:18px;margin:22px 0 12px}
+.customer-step-title b{width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:var(--saffron);color:#fff;flex:0 0 30px}
+#panel-customer .type-card{position:relative}
+#panel-customer .type-card.selected:after{content:"✓";position:absolute;right:10px;top:10px;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:var(--green);color:#fff;font-weight:950}
+#panel-customer .file-slot{background:linear-gradient(180deg,#fff,#eff6ff);border-color:#93c5fd}
+#panel-customer .file-slot input{width:100%;padding:12px;background:#fff;border:1px solid var(--line);border-radius:13px}
+@media(max-width:680px){
+  #panel-customer .card{padding:12px}
+  .customer-hero{border-radius:18px;padding:16px 14px}
+  .customer-hero h2{font-size:21px}
+  .customer-hero-icon{width:48px;height:48px;flex-basis:48px}
+  #panel-customer .type-card{min-height:126px}
+  #panel-customer .grid2{grid-template-columns:1fr}
+  #panel-customer .choice{flex:1 1 calc(33.333% - 7px);text-align:center}
+  #submitOrder{bottom:92px}
+  .success-box{padding:22px 4px}
+  .token{border-radius:18px}
+}
+
 @page{size:A4 portrait;margin:0}
 @media print{
   body{background:#fff}
@@ -157,10 +234,18 @@ footer{text-align:center;color:var(--muted);padding:0 16px 30px;line-height:1.6}
 
   <section id="panel-customer" class="panel active">
     <div class="card" id="orderCard">
-      <h2>Send file for print</h2>
-      <p class="help">প্রথমে প্রিন্টের ধরন বেছে নিন, তারপর ছবি/ডকুমেন্ট পাঠান। টোকেন নম্বরটি দোকানে বললেই হবে।</p>
+      <div class="customer-hero">
+        <div class="customer-hero-icon">🖨️</div>
+        <div>
+          <h2>প্রিন্টের জন্য ফাইল পাঠান</h2>
+          <p>Scan করুন · ফাইল পাঠান · টোকেন নম্বর বলুন</p>
+        </div>
+      </div>
+      <div class="customer-steps" aria-label="Steps">
+        <span class="active">1<br>ধরন</span><i></i><span>2<br>আপলোড</span><i></i><span>3<br>নাম-মোবাইল</span>
+      </div>
 
-      <h3>1. Choose print type</h3>
+      <h3 class="customer-step-title"><b>1</b> কী প্রিন্ট করবেন?</h3>
       <div class="type-grid" id="typeGrid">
         <button type="button" class="type-card selected" data-type="passport">
           <span class="icon">🪪</span><strong>Passport Photo</strong><span>3/6/9/12/24 copies · size shop theke thik hobe</span>
@@ -178,11 +263,11 @@ footer{text-align:center;color:var(--muted);padding:0 16px 30px;line-height:1.6}
 
       <div id="optionsArea"></div>
 
-      <h3>2. Upload file</h3>
+      <h3 class="customer-step-title"><b>2</b> ছবি / ডকুমেন্ট আপলোড করুন</h3>
       <div id="fileArea" class="grid2"></div>
       <p class="help">Maximum 15 MB per file. বড় ছবি পাঠানোর আগে নিজে থেকেই ছোট করে নেওয়া হবে, যাতে তাড়াতাড়ি আপলোড হয়।</p>
 
-      <h3>3. Your details</h3>
+      <h3 class="customer-step-title"><b>3</b> আপনার নাম ও মোবাইল নম্বর</h3>
       <div class="grid2">
         <div>
           <label class="field" for="customerName">Name / নাম</label>
@@ -333,6 +418,32 @@ footer{text-align:center;color:var(--muted);padding:0 16px 30px;line-height:1.6}
             <select id="ppFit"><option value="cover">Fill / Crop</option><option value="contain">Full photo</option></select>
           </div>
         </div>
+
+        <h3 style="margin:20px 0 8px">4×6 Page Setup</h3>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+          <button type="button" class="secondary" id="ppSixOnFourSix">6 Photo</button>
+          <button type="button" class="secondary" id="ppNineOnFourSix">9 Photo</button>
+          <button type="button" class="secondary" id="ppTwelveOnFourSix">12 Photo</button>
+        </div>
+        <p class="help">6 photo: 35×45 mm · 9 photo: 32×40 mm · 12 photo: 32×36 mm. Sob ekta 4×6 page-e hobe.</p>
+
+        <h3 style="margin:20px 0 4px">Photo Editing</h3>
+        <div class="two-col">
+          <button type="button" class="secondary" id="ppEnhance">✨ Enhance</button>
+          <button type="button" class="secondary" id="ppBeautyBtn">💄 Beauty</button>
+        </div>
+        <label class="field" for="ppBrightness">Brightness <span id="ppBrightnessValue">100%</span></label>
+        <input id="ppBrightness" type="range" min="60" max="150" value="100">
+        <label class="field" for="ppContrast">Contrast <span id="ppContrastValue">100%</span></label>
+        <input id="ppContrast" type="range" min="60" max="160" value="100">
+        <label class="field" for="ppSaturation">Colour / Saturation <span id="ppSaturationValue">100%</span></label>
+        <input id="ppSaturation" type="range" min="0" max="200" value="100">
+        <label class="field" for="ppBeauty">Beauty / Smooth <span id="ppBeautyValue">0%</span></label>
+        <input id="ppBeauty" type="range" min="0" max="100" value="0">
+        <button type="button" class="secondary" id="ppChangeBackground" style="width:100%;margin-top:10px">🖼️ Background Change</button>
+        <button type="button" class="secondary" id="ppResetEdit" style="width:100%;margin-top:8px">↺ Original Photo</button>
+        <div id="ppEditMessage"></div>
+
         <label class="field" for="ppBackground">Background colour</label>
         <div class="two-col">
           <select id="ppBackground">
@@ -345,7 +456,7 @@ footer{text-align:center;color:var(--muted);padding:0 16px 30px;line-height:1.6}
           </select>
           <input id="ppBackgroundCustom" type="color" value="#ffffff" aria-label="Custom background colour">
         </div>
-        <p class="help">Background colour photo-r charpashe/faka jaygay hobe. Original photo-r background auto remove hobe na.</p>
+        <p class="help">Age background colour select kore **Background Change** click korun. Prothombar model load hote ektu somoy lagte pare.</p>
         <label class="field" for="ppZoom">Zoom <span id="ppZoomValue">100%</span></label>
         <input id="ppZoom" type="range" min="50" max="220" value="100">
         <label class="field" for="ppPosX">Left ↔ Right</label>
@@ -1137,7 +1248,7 @@ function renderPassportPreview() {
     $$("directPassportPrint").disabled = true;
     return;
   }
-  preview.innerHTML = passportCellsHtml(s, Math.min(s.copies, s.capacity), state.passportPrint.url, "%");
+  preview.innerHTML = passportCellsHtml(s, Math.min(s.copies, s.capacity), state.passportPrint.editedUrl || state.passportPrint.url, "%");
   $$("ppLayoutInfo").innerHTML =
     `<b>${s.cols} × ${s.rows} = ${s.capacity} copies</b> ek sheet-e bosbe.<br>` +
     `Total ${s.copies} copies · ${s.pages} page print hobe.`;
@@ -1149,7 +1260,8 @@ async function openPassportPrint(order) {
     const file = (order.files || [])[0];
     if (!file) throw new Error("No photo file");
     const url = await freshSignedUrl(file.path);
-    state.passportPrint = { order, url };
+    state.passportPrint = { order, url, editedUrl: null, sourceImage: null, maskCanvas: null, backgroundChanged: false };
+    resetPassportEditControls();
     $$("passportOrderInfo").textContent =
       `${order.token} · ${order.customer_name} · Customer ${order.options?.copies || ""} copies cheyechen`;
     $$("ppCopies").value = Number(order.options?.copies || 6);
@@ -1185,6 +1297,182 @@ $$("passportModal").addEventListener("click", (e) => {
   if (e.target === $$("passportModal")) closePassportPrint();
 });
 
+
+function resetPassportEditControls() {
+  $$("ppBrightness").value = 100;
+  $$("ppContrast").value = 100;
+  $$("ppSaturation").value = 100;
+  $$("ppBeauty").value = 0;
+  $$("ppEditMessage").innerHTML = "";
+  updatePassportEditLabels();
+}
+function updatePassportEditLabels() {
+  $$("ppBrightnessValue").textContent = $$("ppBrightness").value + "%";
+  $$("ppContrastValue").textContent = $$("ppContrast").value + "%";
+  $$("ppSaturationValue").textContent = $$("ppSaturation").value + "%";
+  $$("ppBeautyValue").textContent = $$("ppBeauty").value + "%";
+}
+async function loadPassportSourceImage() {
+  if (!state.passportPrint) throw new Error("No passport order");
+  if (state.passportPrint.sourceImage) return state.passportPrint.sourceImage;
+  let src = state.passportPrint.url;
+  try {
+    const response = await fetch(src);
+    if (response.ok) src = URL.createObjectURL(await response.blob());
+  } catch (e) { /* signed URL image fallback below */ }
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  await new Promise((resolve, reject) => {
+    img.onload = resolve;
+    img.onerror = reject;
+    img.src = src;
+  });
+  state.passportPrint.sourceImage = img;
+  return img;
+}
+async function renderEditedPassportPhoto() {
+  if (!state.passportPrint) return;
+  updatePassportEditLabels();
+  const img = await loadPassportSourceImage();
+  const maxSide = 1600;
+  const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(1, Math.round(img.naturalWidth * scale));
+  const h = Math.max(1, Math.round(img.naturalHeight * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  const background = $$("ppBackground").value === "custom"
+    ? $$("ppBackgroundCustom").value : $$("ppBackground").value;
+
+  if (state.passportPrint.backgroundChanged && state.passportPrint.maskCanvas) {
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, w, h);
+    const person = document.createElement("canvas");
+    person.width = w; person.height = h;
+    const pctx = person.getContext("2d");
+    pctx.filter = `brightness(${$$("ppBrightness").value}%) contrast(${$$("ppContrast").value}%) saturate(${$$("ppSaturation").value}%)`;
+    pctx.drawImage(img, 0, 0, w, h);
+    const beauty = Number($$("ppBeauty").value) || 0;
+    if (beauty > 0) {
+      pctx.save();
+      pctx.globalAlpha = Math.min(.55, beauty / 160);
+      pctx.filter = `blur(${Math.max(1, beauty / 18)}px) brightness(103%) saturate(105%)`;
+      pctx.drawImage(img, 0, 0, w, h);
+      pctx.restore();
+    }
+    pctx.globalCompositeOperation = "destination-in";
+    pctx.drawImage(state.passportPrint.maskCanvas, 0, 0, w, h);
+    ctx.drawImage(person, 0, 0);
+  } else {
+    ctx.filter = `brightness(${$$("ppBrightness").value}%) contrast(${$$("ppContrast").value}%) saturate(${$$("ppSaturation").value}%)`;
+    ctx.drawImage(img, 0, 0, w, h);
+    const beauty = Number($$("ppBeauty").value) || 0;
+    if (beauty > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(.55, beauty / 160);
+      ctx.filter = `blur(${Math.max(1, beauty / 18)}px) brightness(103%) saturate(105%)`;
+      ctx.drawImage(img, 0, 0, w, h);
+      ctx.restore();
+    }
+  }
+  state.passportPrint.editedUrl = canvas.toDataURL("image/jpeg", .94);
+  renderPassportPreview();
+}
+let passportEditTimer = null;
+function schedulePassportEdit() {
+  clearTimeout(passportEditTimer);
+  passportEditTimer = setTimeout(() => {
+    renderEditedPassportPhoto().catch((err) => {
+      console.error(err);
+      $$("ppEditMessage").innerHTML = `<div class="notice error">Photo edit kora gelo na. Original photo diye print hobe.</div>`;
+    });
+  }, 180);
+}
+["ppBrightness","ppContrast","ppSaturation","ppBeauty"].forEach((id) => {
+  $$(id).addEventListener("input", () => { updatePassportEditLabels(); schedulePassportEdit(); });
+});
+$$("ppEnhance").addEventListener("click", () => {
+  $$("ppBrightness").value = 108;
+  $$("ppContrast").value = 112;
+  $$("ppSaturation").value = 115;
+  schedulePassportEdit();
+});
+$$("ppBeautyBtn").addEventListener("click", () => {
+  $$("ppBrightness").value = 106;
+  $$("ppContrast").value = 104;
+  $$("ppSaturation").value = 108;
+  $$("ppBeauty").value = 45;
+  schedulePassportEdit();
+});
+$$("ppResetEdit").addEventListener("click", () => {
+  if (state.passportPrint) {
+    state.passportPrint.editedUrl = null;
+    state.passportPrint.maskCanvas = null;
+    state.passportPrint.backgroundChanged = false;
+  }
+  resetPassportEditControls();
+  renderPassportPreview();
+});
+$$("ppNineOnFourSix").addEventListener("click", () => {
+  $$("ppPaper").value = "101.6x152.4";
+  $$("ppPreset").value = "custom";
+  $$("ppWidth").value = 32;
+  $$("ppHeight").value = 40;
+  $$("ppCopies").value = 9;
+  $$("ppGap").value = 1;
+  $$("ppMargin").value = 0.5;
+  renderPassportPreview();
+});
+
+function setFourSixPassportSetup(copies, width, height, gap, margin) {
+  $$("ppPaper").value = "101.6x152.4";
+  $$("ppPreset").value = "custom";
+  $$("ppWidth").value = width;
+  $$("ppHeight").value = height;
+  $$("ppCopies").value = copies;
+  $$("ppGap").value = gap;
+  $$("ppMargin").value = margin;
+  renderPassportPreview();
+}
+$$("ppSixOnFourSix").addEventListener("click", () => setFourSixPassportSetup(6, 35, 45, 2, 3));
+$$("ppTwelveOnFourSix").addEventListener("click", () => setFourSixPassportSetup(12, 32, 36, 1, 0.5));
+$$("ppChangeBackground").addEventListener("click", async () => {
+  const btn = $$("ppChangeBackground");
+  try {
+    btn.disabled = true;
+    btn.textContent = "Background change hochhe...";
+    $$("ppEditMessage").innerHTML = `<div class="notice info">Prothombar ektu somoy lagte pare...</div>`;
+    if (!window.SelfieSegmentation) throw new Error("Segmentation library unavailable");
+    const img = await loadPassportSourceImage();
+    const segmentation = new SelfieSegmentation({
+      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`
+    });
+    segmentation.setOptions({ modelSelection: 1 });
+    const maskCanvas = await new Promise((resolve, reject) => {
+      segmentation.onResults((results) => {
+        try {
+          const c = document.createElement("canvas");
+          c.width = img.naturalWidth;
+          c.height = img.naturalHeight;
+          c.getContext("2d").drawImage(results.segmentationMask, 0, 0, c.width, c.height);
+          resolve(c);
+        } catch (e) { reject(e); }
+      });
+      segmentation.send({ image: img }).catch(reject);
+    });
+    state.passportPrint.maskCanvas = maskCanvas;
+    state.passportPrint.backgroundChanged = true;
+    await renderEditedPassportPhoto();
+    $$("ppEditMessage").innerHTML = `<div class="notice success">Background change hoye geche. Colour bodlate chaile colour select kore abar Background Change click korun.</div>`;
+  } catch (err) {
+    console.error(err);
+    $$("ppEditMessage").innerHTML = `<div class="notice error">Background change kora gelo na. Internet check kore abar try korun, ba original photo print korun.</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "🖼️ Background Change";
+  }
+});
+
 $$("directPassportPrint").addEventListener("click", async () => {
   if (!state.passportPrint) return;
   const s = passportSettings();
@@ -1194,7 +1482,7 @@ $$("directPassportPrint").addEventListener("click", async () => {
   while (remaining > 0) {
     const count = Math.min(remaining, s.capacity);
     pagesHtml += `<div class="sheet" style="width:${s.paperW}mm;height:${s.paperH}mm;background:${s.background};page-break-after:always;position:relative;overflow:hidden">
-      ${passportCellsHtml(s, count, state.passportPrint.url, "mm")}
+      ${passportCellsHtml(s, count, state.passportPrint.editedUrl || state.passportPrint.url, "mm")}
     </div>`;
     remaining -= count;
   }
