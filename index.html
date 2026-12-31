@@ -321,6 +321,53 @@ footer{text-align:center;color:var(--muted);padding:0 16px 30px;line-height:1.6}
     </div>
 
     <div id="ownerArea" class="hidden">
+
+      <div class="card" id="ownerDirectCard">
+        <h2>🖨️ Nijer Direct Print</h2>
+        <p class="help">Order/token charai nijer photo ba document select kore direct print korun. File website-e upload/save hobe na, sudhu ei browser thekei print hobe.</p>
+        <label class="field" for="ownerDirectType">Print type</label>
+        <select id="ownerDirectType">
+          <option value="passport">Passport Photo</option>
+          <option value="photo4x6">4 × 6 Photo</option>
+          <option value="id">Aadhaar / Voter / PAN / Other Document</option>
+          <option value="a4">A4 Document / PDF</option>
+        </select>
+        <div id="ownerDirectIdOptions" class="hidden">
+          <div class="grid2">
+            <div>
+              <label class="field" for="ownerDirectSides">Side</label>
+              <select id="ownerDirectSides">
+                <option value="both">Both sides / দুই দিক</option>
+                <option value="one">One side / এক দিক</option>
+              </select>
+            </div>
+            <div>
+              <label class="field" for="ownerDirectSize">Size</label>
+              <select id="ownerDirectSize">
+                <option value="card">Card size</option>
+                <option value="big">Big size</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="grid2" style="margin-top:14px">
+          <div class="file-slot">
+            <strong id="ownerDirectFrontLabel">Photo / Front side</strong>
+            <small>Image ba PDF select korun</small>
+            <input id="ownerDirectFront" type="file" accept="image/*,.pdf,application/pdf">
+            <div class="preview" id="ownerDirectFrontPreview"></div>
+          </div>
+          <div class="file-slot hidden" id="ownerDirectBackSlot">
+            <strong>Back side</strong>
+            <small>Document-er pichoner dik</small>
+            <input id="ownerDirectBack" type="file" accept="image/*">
+            <div class="preview" id="ownerDirectBackPreview"></div>
+          </div>
+        </div>
+        <div id="ownerDirectMessage"></div>
+        <button type="button" class="primary" id="ownerDirectPrintBtn">🖨️ Print Setup / Direct Print</button>
+      </div>
+
       <div class="card">
         <div class="owner-head">
           <div>
@@ -844,7 +891,8 @@ $("submitOrder").addEventListener("click", async () => {
     } catch { /* ignore */ }
     console.error(err);
     showMessage(msg, "error",
-      "Upload failed. Please check internet and try again. / আপলোড হয়নি, ইন্টারনেট দেখে আবার চেষ্টা করুন।");
+      "Upload failed. Please try again. / আপলোড হয়নি, আবার চেষ্টা করুন।" +
+      (err?.message ? `<br><small>Error: ${escapeHtml(err.message)}</small>` : ""));
   } finally {
     btn.disabled = false;
     btn.textContent = "Send for Print / প্রিন্টের জন্য পাঠান";
@@ -1145,6 +1193,24 @@ async function printHtml(html) {
   setTimeout(() => { area.innerHTML = ""; }, 1000);
 }
 
+
+async function landscapeImageUrl(url) {
+  try {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = url; });
+    if (img.naturalWidth >= img.naturalHeight) return url;
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalHeight;
+    canvas.height = img.naturalWidth;
+    const ctx = canvas.getContext("2d");
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate(Math.PI / 2);
+    ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+    return canvas.toDataURL("image/jpeg", 0.95);
+  } catch { return url; }
+}
+
 async function printOrder(order) {
   try {
     const files = order.files || [];
@@ -1172,18 +1238,9 @@ async function printOrder(order) {
     }
 
     if (order.print_type === "id") {
-      const big = order.options?.size === "big";
-      const w = big ? "140mm" : "85.6mm";
-      const h = big ? "88mm" : "54mm";
-      const labels = ["Front", "Back"];
-      const figures = urls.slice(0, 2).map((url, i) => `
-        <figure class="id-figure">
-          <div class="photo-frame contain" style="width:${w};height:${h}">
-            <img src="${escapeHtml(url)}" alt="">
-          </div>
-          <figcaption>${escapeHtml(order.options?.document || "ID")} — ${labels[i]}</figcaption>
-        </figure>`).join("");
-      await printHtml(`<div class="sheet"><div class="sheet-center">${figures}</div></div>`);
+      const figures = urls.slice(0, 2).map((url) => `
+        <div class="xerox-side"><img src="${escapeHtml(url)}" alt=""></div>`).join("");
+      await printHtml(`<div class="sheet"><div class="xerox-sheet">${figures}</div></div>`);
       return;
     }
 
@@ -1271,11 +1328,11 @@ async function openPassportPrint(order) {
   try {
     const file = (order.files || [])[0];
     if (!file) throw new Error("No photo file");
-    const url = await freshSignedUrl(file.path);
+    const url = order.localUrl || await freshSignedUrl(file.path);
     state.passportPrint = { order, url, editedUrl: null, sourceImage: null, maskCanvas: null, backgroundChanged: false };
     resetPassportEditControls();
     $$("passportOrderInfo").textContent =
-      `${order.token} · ${order.customer_name} · Customer ${order.options?.copies || ""} copies cheyechen`;
+      order.localUrl ? "Nijer direct print · order/token nei" : `${order.token} · ${order.customer_name} · Customer ${order.options?.copies || ""} copies cheyechen`;
     $$("ppCopies").value = Number(order.options?.copies || 6);
     $$("passportModal").classList.add("open");
     renderPassportPreview();
@@ -1524,6 +1581,89 @@ $$("directPassportPrint").addEventListener("click", async () => {
     await printHtml(pagesHtml);
   } finally {
     setTimeout(() => style.remove(), 1500);
+  }
+});
+
+
+/* ---------------- Owner direct print without order ---------------- */
+const ownerDirectFiles = { front: null, back: null };
+function ownerDirectPreview(slot, file) {
+  const box = $$("ownerDirect" + (slot === "front" ? "Front" : "Back") + "Preview");
+  if (!file) { box.innerHTML = ""; return; }
+  if (file.type.startsWith("image/")) {
+    const url = URL.createObjectURL(file);
+    box.innerHTML = `<img src="${url}" alt="Selected file preview"><div class="file-name">${escapeHtml(file.name)}</div>`;
+  } else {
+    box.innerHTML = `<div style="font-size:42px">📕</div><div class="file-name">${escapeHtml(file.name)}</div>`;
+  }
+}
+function refreshOwnerDirectOptions() {
+  const type = $$("ownerDirectType").value;
+  const isId = type === "id";
+  $$("ownerDirectIdOptions").classList.toggle("hidden", !isId);
+  $$("ownerDirectBackSlot").classList.toggle("hidden", !(isId && $$("ownerDirectSides").value === "both"));
+  $$("ownerDirectFrontLabel").textContent = isId ? "Front side" : "Photo / Document";
+  $$("ownerDirectPrintBtn").textContent = type === "passport"
+    ? "🖨️ Passport Print Setup Khulun" : "🖨️ Direct Print";
+}
+$$("ownerDirectType").addEventListener("change", refreshOwnerDirectOptions);
+$$("ownerDirectSides").addEventListener("change", refreshOwnerDirectOptions);
+$$("ownerDirectFront").addEventListener("change", (e) => {
+  ownerDirectFiles.front = e.target.files?.[0] || null;
+  ownerDirectPreview("front", ownerDirectFiles.front);
+});
+$$("ownerDirectBack").addEventListener("change", (e) => {
+  ownerDirectFiles.back = e.target.files?.[0] || null;
+  ownerDirectPreview("back", ownerDirectFiles.back);
+});
+refreshOwnerDirectOptions();
+
+$$("ownerDirectPrintBtn").addEventListener("click", async () => {
+  const type = $$("ownerDirectType").value;
+  const front = ownerDirectFiles.front;
+  const back = ownerDirectFiles.back;
+  const msg = $$("ownerDirectMessage");
+  if (!front) { showMessage(msg, "error", "Age photo/document select korun."); return; }
+  if (type === "id" && $$("ownerDirectSides").value === "both" && !back) {
+    showMessage(msg, "error", "Both sides-er jonno front ar back dutoi select korun."); return;
+  }
+  showMessage(msg, "", "");
+  const frontUrl = URL.createObjectURL(front);
+  try {
+    if (type === "passport") {
+      if (!front.type.startsWith("image/")) { showMessage(msg, "error", "Passport-er jonno image select korun."); return; }
+      await openPassportPrint({
+        token: "DIRECT", customer_name: "Owner", options: { copies: 6 },
+        files: [{ path: "local", name: front.name, mime: front.type }],
+        localUrl: frontUrl
+      });
+      return;
+    }
+    const isPdf = front.type === "application/pdf" || /\.pdf$/i.test(front.name);
+    if (type === "a4" && isPdf) {
+      const printEmbed = confirm("OK = ei page theke PDF print chesta korun\nCancel = original PDF khulun, sekhan theke print korun");
+      if (!printEmbed) { window.open(frontUrl, "_blank", "noopener"); return; }
+      await printHtml(`<div class="sheet"><div class="a4-full"><iframe src="${frontUrl}" title="A4 PDF"></iframe></div></div>`);
+      return;
+    }
+    if (!front.type.startsWith("image/")) { showMessage(msg, "error", "Image ba A4 PDF select korun."); return; }
+    alert("Printer settings: Paper = A4, Scale = Actual size / 100%.\n“Fit to page” deben na.");
+    if (type === "photo4x6") {
+      await printHtml(`<div class="sheet"><div class="sheet-center"><div class="photo-frame contain" style="width:101.6mm;height:152.4mm"><img src="${frontUrl}" alt=""></div></div></div>`);
+      return;
+    }
+    if (type === "id") {
+      const urls = $$("ownerDirectSides").value === "both"
+        ? [frontUrl, URL.createObjectURL(back)] : [frontUrl];
+      const figures = urls.map((url) => `
+        <div class="xerox-side"><img src="${url}" alt=""></div>`).join("");
+      await printHtml(`<div class="sheet"><div class="xerox-sheet">${figures}</div></div>`);
+      return;
+    }
+    await printHtml(`<div class="sheet"><div class="a4-full"><img src="${frontUrl}" alt=""></div></div>`);
+  } catch (err) {
+    console.error(err);
+    showMessage(msg, "error", "Print setup khula gelo na. Abar try korun.");
   }
 });
 
