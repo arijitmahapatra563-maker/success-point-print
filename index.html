@@ -528,7 +528,10 @@ footer{text-align:center;color:var(--muted);padding:0 16px 30px;line-height:1.6}
         <input id="ppPosY" type="range" min="0" max="100" value="50">
         <label class="field"><input id="ppGuides" type="checkbox" checked> Cut guide line</label>
         <div id="ppLayoutInfo" class="notice info"></div>
-        <button type="button" class="primary" id="directPassportPrint">🖨️ Direct Print</button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <button type="button" class="primary" id="directPassportPrint">🖨️ Direct Print</button>
+          <button type="button" class="secondary" id="downloadPassportSheet">⬇️ Download PDF</button>
+        </div>
         <p class="help">Print window-e same paper size, <b>Actual size / 100%</b>, margins <b>None</b> select korun.</p>
       </div>
       <div class="passport-preview-wrap">
@@ -1346,14 +1349,14 @@ function renderPassportPreview() {
   if (!s.capacity) {
     preview.innerHTML = "";
     $$("ppLayoutInfo").innerHTML = `<span class="print-warning">Ei photo size ei paper-e bosbe na. Photo chhoto korun ba boro paper nin.</span>`;
-    $$("directPassportPrint").disabled = true;
+    $$("directPassportPrint").disabled = true; $$("downloadPassportSheet").disabled = true;
     return;
   }
   preview.innerHTML = passportCellsHtml(s, Math.min(s.copies, s.capacity), state.passportPrint.editedUrl || state.passportPrint.url, "%");
   $$("ppLayoutInfo").innerHTML =
     `<b>${s.cols} × ${s.rows} = ${s.capacity} copies</b> ek sheet-e bosbe.<br>` +
     `Total ${s.copies} copies · ${s.pages} page print hobe.`;
-  $$("directPassportPrint").disabled = false;
+  $$("directPassportPrint").disabled = false; $$("downloadPassportSheet").disabled = false;
 }
 
 async function openPassportPrint(order) {
@@ -1592,6 +1595,135 @@ document.querySelectorAll("#ppGapChoices .choice").forEach((btn) => {
 });
 $$("ppGap").addEventListener("input", syncGapChoices);
 $$("ppBorderless").addEventListener("change", renderPassportPreview);
+
+$$("downloadPassportSheet").addEventListener("click", async () => {
+  if (!state.passportPrint) return;
+  const s = passportSettings();
+  if (!s.capacity) return;
+  const btn = $$("downloadPassportSheet");
+  btn.disabled = true;
+  btn.textContent = "Download ready hochhe...";
+  try {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    await new Promise((resolve, reject) => {
+      img.onload = resolve; img.onerror = reject;
+      img.src = state.passportPrint.editedUrl || state.passportPrint.url;
+    });
+    const dpi = 300;
+    const mm = dpi / 25.4;
+    let remaining = s.copies;
+    let pageNo = 1;
+    const pdfPages = [];
+    while (remaining > 0) {
+      const count = Math.min(remaining, s.capacity);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(s.paperW * mm);
+      canvas.height = Math.round(s.paperH * mm);
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const usedW = s.cols * s.photoW + Math.max(0, s.cols - 1) * s.gap;
+      const usedH = s.rows * s.photoH + Math.max(0, s.rows - 1) * s.gap;
+      const startX = Math.max(s.margin, (s.paperW - usedW) / 2);
+      const startY = Math.max(s.margin, (s.paperH - usedH) / 2);
+      for (let i = 0; i < count; i++) {
+        const col = i % s.cols;
+        const row = Math.floor(i / s.cols);
+        const x = (startX + col * (s.photoW + s.gap)) * mm;
+        const y = (startY + row * (s.photoH + s.gap)) * mm;
+        const w = s.photoW * mm;
+        const h = s.photoH * mm;
+        ctx.save();
+        ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+        ctx.fillStyle = s.background || "#ffffff";
+        ctx.fillRect(x, y, w, h);
+        const zoom = (s.zoom || 100) / 100;
+        let dw, dh;
+        if (s.fit === "contain") {
+          const scale = Math.min(w / img.naturalWidth, h / img.naturalHeight) * zoom;
+          dw = img.naturalWidth * scale; dh = img.naturalHeight * scale;
+        } else {
+          const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight) * zoom;
+          dw = img.naturalWidth * scale; dh = img.naturalHeight * scale;
+        }
+        const dx = x + (w - dw) * ((s.posX ?? 50) / 100);
+        const dy = y + (h - dh) * ((s.posY ?? 50) / 100);
+        ctx.drawImage(img, dx, dy, dw, dh);
+        ctx.restore();
+        if (s.guides) {
+          ctx.save();
+          ctx.strokeStyle = "#9ca3af";
+          ctx.setLineDash([8, 8]);
+          ctx.strokeRect(x, y, w, h);
+          ctx.restore();
+        }
+      }
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.95));
+      pdfPages.push({
+        jpeg: new Uint8Array(await blob.arrayBuffer()),
+        widthPx: canvas.width,
+        heightPx: canvas.height
+      });
+      remaining -= count;
+      pageNo++;
+    }
+    // Build a simple PDF with exact paper size, one JPEG sheet per page.
+    const pageWpt = s.paperW * 72 / 25.4;
+    const pageHpt = s.paperH * 72 / 25.4;
+    const enc = new TextEncoder();
+    const chunks = [];
+    const offsets = [0];
+    let length = 0;
+    const push = (data) => {
+      const bytes = typeof data === "string" ? enc.encode(data) : data;
+      chunks.push(bytes); length += bytes.length;
+    };
+    const addObject = (num, bodyParts) => {
+      offsets[num] = length;
+      push(`${num} 0 obj\n`);
+      bodyParts.forEach(push);
+      push("\nendobj\n");
+    };
+    push("%PDF-1.4\n");
+    const pageObjNums = pdfPages.map((_, i) => 3 + i * 3);
+    addObject(1, ["<< /Type /Catalog /Pages 2 0 R >>"]);
+    addObject(2, [`<< /Type /Pages /Kids [${pageObjNums.map((n) => n + " 0 R").join(" ")}] /Count ${pdfPages.length} >>`]);
+    pdfPages.forEach((pg, i) => {
+      const pageNum = 3 + i * 3;
+      const contentNum = pageNum + 1;
+      const imageNum = pageNum + 2;
+      const content = `q\n${pageWpt.toFixed(2)} 0 0 ${pageHpt.toFixed(2)} 0 0 cm\n/Im${i} Do\nQ\n`;
+      addObject(pageNum, [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWpt.toFixed(2)} ${pageHpt.toFixed(2)}] /Resources << /XObject << /Im${i} ${imageNum} 0 R >> >> /Contents ${contentNum} 0 R >>`]);
+      addObject(contentNum, [`<< /Length ${enc.encode(content).length} >>\nstream\n`, content, "endstream"]);
+      addObject(imageNum, [
+        `<< /Type /XObject /Subtype /Image /Width ${pg.widthPx} /Height ${pg.heightPx} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.jpeg.length} >>\nstream\n`,
+        pg.jpeg,
+        "\nendstream"
+      ]);
+    });
+    const xrefPos = length;
+    const totalObjs = 2 + pdfPages.length * 3;
+    push(`xref\n0 ${totalObjs + 1}\n0000000000 65535 f \n`);
+    for (let i = 1; i <= totalObjs; i++) {
+      push(String(offsets[i]).padStart(10, "0") + " 00000 n \n");
+    }
+    push(`trailer\n<< /Size ${totalObjs + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`);
+    const pdfBlob = new Blob(chunks, { type: "application/pdf" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(pdfBlob);
+    a.download = `passport-sheet-${s.copies}-photo.pdf`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch (err) {
+    console.error(err);
+    alert("Download ready kora gelo na. Abar try korun.");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "⬇️ Download PDF";
+  }
+});
+
 $$("directPassportPrint").addEventListener("click", async () => {
   if (!state.passportPrint) return;
   const s = passportSettings();
@@ -1600,7 +1732,7 @@ $$("directPassportPrint").addEventListener("click", async () => {
   let remaining = s.copies;
   while (remaining > 0) {
     const count = Math.min(remaining, s.capacity);
-    pagesHtml += `<div class="sheet" style="width:${s.paperW}mm;height:${s.paperH}mm;background:#ffffff;page-break-after:always;position:relative;overflow:hidden">
+    pagesHtml += `<div class="sheet" style="width:${s.paperW}mm;height:${s.paperH - 0.5}mm;background:#ffffff;${remaining > count ? "page-break-after:always;" : ""}position:relative;overflow:hidden">
       ${passportCellsHtml(s, count, state.passportPrint.editedUrl || state.passportPrint.url, "mm")}
     </div>`;
     remaining -= count;
@@ -1608,7 +1740,7 @@ $$("directPassportPrint").addEventListener("click", async () => {
   const style = document.createElement("style");
   style.id = "dynamicPrintPage";
   style.textContent = `@page{size:${s.paperW}mm ${s.paperH}mm;margin:0}
-    @media print{#printArea{width:${s.paperW}mm!important;height:auto!important;overflow:visible!important}}`;
+    @media print{#printArea{width:${s.paperW}mm!important;height:auto!important;overflow:visible!important}.sheet{width:${s.paperW}mm!important;height:${s.paperH - 0.5}mm!important}}`;
   document.head.appendChild(style);
   try {
     await printHtml(pagesHtml);
