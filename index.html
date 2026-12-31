@@ -527,7 +527,7 @@ footer{text-align:center;color:var(--muted);padding:0 16px 30px;line-height:1.6}
         <label class="field" for="ppPosY">Up ↔ Down</label>
         <input id="ppPosY" type="range" min="0" max="100" value="50">
         <label class="field"><input id="ppWhiteBorder" type="checkbox" checked> Sada border (kanchi diye katar jonno)</label>
-        <label class="field"><input id="ppGuides" type="checkbox" checked> Cut guide line</label>
+        <label class="field"><input id="ppGuides" type="checkbox"> Cut guide line</label>
         <div id="ppLayoutInfo" class="notice info"></div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
           <button type="button" class="primary" id="directPassportPrint">🖨️ Direct Print</button>
@@ -1313,7 +1313,7 @@ function passportSettings() {
     posX: Number($$("ppPosX").value) || 50,
     posY: Number($$("ppPosY").value) || 50,
     guides: borderless ? false : $$("ppGuides").checked,
-    whiteBorder: borderless ? 0 : ($$("ppWhiteBorder")?.checked ? 2 : 0)
+    whiteBorder: borderless ? 0 : ($$("ppWhiteBorder")?.checked ? 1 : 0)
   };
 }
 
